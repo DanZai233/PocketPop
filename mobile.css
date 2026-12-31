@@ -1043,6 +1043,9 @@
   background: #f3f5f6;
   border-radius: 10px;
 }
+.sound-groups button:first-child {
+  flex: 0.66;
+}
 .sound-groups button[aria-pressed='true'] {
   background: #dcf7f1;
   color: #007966;
@@ -1214,11 +1217,13 @@
     display: none;
   }
 }
-@media (max-width: 352px) {
+@media (max-width: 397px) {
   .sound-groups {
     display: grid;
     grid-template-columns: repeat(3, 1fr);
   }
+}
+@media (max-width: 352px) {
   .voice-grid {
     grid-template-columns: 1fr;
   }

@@ -1,136 +1,6 @@
-import samples from './samples.json'
-// Isolated instrument samples only. See the FluidR3 attribution in the app and README.
-const audioCache = new WeakMap()
-const sustaining = new Set([
-  'la',
-  'melt',
-  'violin',
-  'sax',
-  'trumpet',
-  'accordion',
-  'flute',
-  'shakuhachi',
-  'brass',
-  'distorted',
-])
-export function preparePatch(ctx, id) {
-  if (!ctx) return
-  id = id.replace('triad-', '')
-  if (!samples[id]) return
-  if (!audioCache.has(ctx)) audioCache.set(ctx, new Map())
-  const cache = audioCache.get(ctx)
-  if (cache.has(id)) return cache.get(id).ready
-  const samplesByPitch = []
-  cache.set(id, samplesByPitch)
-  const pending = Object.entries(samples[id]).map(([key, data]) => {
-    const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0))
-    return ctx
-      .decodeAudioData(bytes.buffer)
-      .then((buffer) => {
-        // Blend the sustain loop on long tones to avoid an audible splice.
-        if (sustaining.has(id)) {
-          const rate = buffer.sampleRate,
-            a = buffer.getChannelData(0),
-            end = Math.round(rate * 0.66),
-            fade = Math.round(rate * 0.068),
-            start = Math.round(rate * 0.305)
-          if (end < a.length) {
-            for (let i = 0; i < fade; i++) {
-              const mix = 0.5 - 0.5 * Math.cos((Math.PI * i) / fade)
-              a[end - fade + i] = a[end - fade + i] * (1 - mix) + a[start - fade + i] * mix
-            }
-          }
-        }
-        samplesByPitch.push({ base: +key, buffer })
-      })
-      .catch(() => {})
-  })
-  return (samplesByPitch.ready = Promise.all(pending))
-}
-function sampled(id, o) {
-  const { ctx, t, note, startSource, midi, v, tone, noiseBurst, length } = o
-  const cached = audioCache.get(ctx)?.get(id)
-  if (!cached?.length) return false
-  const target = id === 'retro' ? midi - 24 : midi
-  const picked = cached.reduce((a, b) => (Math.abs(a.base - target) < Math.abs(b.base - target) ? a : b))
-  if (Math.abs(target - picked.base) > 16) return false
-  const node = ctx.createBufferSource(),
-    vol = ctx.createGain()
-  const ratio = 2 ** ((target - picked.base) / 12)
-  node.buffer = picked.buffer
-  node.playbackRate.value = ratio
-  const loop = sustaining.has(id) && node.buffer.duration > 0.7
-  const end = loop ? 90 : node.buffer.duration / ratio
-  if (loop) {
-    node.loop = true
-    node.loopStart = 0.305
-    node.loopEnd = 0.66
-    vol.gain.setValueAtTime(0, t)
-    vol.gain.linearRampToValueAtTime(1.8, t + (id === 'melt' ? 0.085 : 0.017))
-    vol.gain.setTargetAtTime(1.47, t + 0.38, 0.4)
-    note.hold = id === 'melt' ? 0.149 : 0.119
-    note.release = id === 'melt' ? 0.15 : 0.066
-  } else {
-    vol.gain.value =
-      { koto: 4.1, shamisen: 3.12, limited: 2.8, lonely: 2.25, vibes: 2.25, pluck: 2.25 }[id] || 1.98
-    note.release =
-      { dream: 0.33, lonely: 0.28, vibes: 0.27, koto: 0.22, shamisen: 0.13, warm: 0.15, nylon: 0.092 }[id] ||
-      0.078
-  }
-  node.connect(vol)
-  vol.connect(note.gate)
-  startSource(node, end)
-  switch (id) {
-    case 'la':
-      vol.gain.cancelScheduledValues(t)
-      vol.gain.setValueAtTime(0, t)
-      vol.gain.setValueAtTime(0, t + 0.041)
-      vol.gain.linearRampToValueAtTime(1.5, t + 0.099)
-      vol.gain.setTargetAtTime(1.2, t + 0.16, 0.13)
-      sing(o)
-      break
-    case 'limited':
-      tone(1.0008, 0.21, 0.006, 1.55 * length, 'soft', 3)
-      tone(2.003, 0.07, 0.02, 0.68)
-      tone(4.004, 0.055, 0.009, 0.26)
-      break
-    case 'warm':
-      tone(1, 0.43, 0.005, 1.5 * length, 'soft')
-      break
-    case 'shamisen':
-      noiseBurst(2750, 0.39, 0.006)
-      tone(0.999, 0.26, 0.002, 0.27, 'zither', 29)
-      tone(1.001, 0.32, 0.002, 0.086, 'bridge', 23)
-      break
-    case 'nylon':
-      tone(1, 0.34, 0.002, 0.43, 'nylon', 9)
-      break
-    case 'lonely':
-      tone(2.005, 0.13, 0.001, 0.54)
-      tone(5.38, 0.055, 0.001, 0.19)
-      break
-    case 'melt':
-      tone(0.996, 0.27, 0.094, 0, 'bowed', -20, 6)
-      break
-    case 'dream':
-      tone(2.001, 0.13, 0.01, 0.75)
-      break
-    case 'violin':
-      tone(1, 0.105, 0.048, 0, 'bowed', -8, 13)
-      break
-  }
-  if (id === 'shakuhachi' || id === 'violin' || id === 'flute') {
-    const lfo = ctx.createOscillator(),
-      depth = ctx.createGain()
-    depth.gain.setValueAtTime(0, t)
-    depth.gain.setTargetAtTime(id === 'violin' ? 14 : 8, t + 0.13, 0.14)
-    lfo.frequency.value = id === 'violin' ? 5.7 : 5.1
-    lfo.connect(depth)
-    depth.connect(node.detune)
-    startSource(lfo, end)
-  }
-  return true
-}
+import { sampled } from './sampler.js'
+export { preparePatch } from './sampler.js'
+
 // Source-filter voice. Crossfade a short lateral consonant into an open /a/,
 // locking vowel resonances to Hz rather than shifting them with the key.
 function sing({ ctx, t, f, v, note, startSource, noiseBurst }) {
@@ -216,10 +86,16 @@ function sing({ ctx, t, f, v, note, startSource, noiseBurst }) {
   note.release = 0.071
 }
 export function specialVoice(id, o) {
+  if (id === 'la') {
+    // Keep the original synthesized LA as an alternative to the Chiaki recording.
+    sampled(id, o)
+    sing(o)
+    return true
+  }
   if (sampled(id, o)) return true
   const { tone, noiseBurst, note, length, v } = o
   switch (id) {
-    case 'la':
+    case 'chiaki':
       sing(o)
       break
     case 'square':

@@ -4,7 +4,7 @@ import { fxLabels } from './fx.js'
 import { naturals, sharps } from './keys.js'
 // In catalogue order. The performer and effect patches are independent recreations.
 const list = [
-  ['la', 'MIKU「LA」歌声', 'LA Vocal', '初音 人声 啦'],
+  ['la', 'MIKU「LA」歌声', '合成 · LA Vocal', '初音 人声 啦'],
   ['limited', 'MIKU 联动限定钢琴', 'Limited Piano', '初音 联名'],
   ['warm', '温暖电钢琴', 'Warm Electric Piano'],
   ['lonely', '寂寞八音盒', 'Lonely Music Box'],
@@ -150,6 +150,8 @@ export function assemble(old) {
     ...banks,
     ...other.map((p) => ({ ...p, group: '经典乐器' })),
     ...foreign.map((p) => ({ ...p, group: '民族乐器' })),
+    // Append, never insert. Existing browsers store their selected patch by index.
+    { id: 'chiaki', name: '千亚纪「LA」', english: 'Chiaki · ら', group: '经典乐器', keywords: '人声 啦 歌声 千亞紀 ら 女声 UTAU' },
   ]
 }
 export function voicedPitches(id, n, index) {

@@ -1368,7 +1368,7 @@ function Panel({ s, launch }) {
       ) : p === 'library' ? (
         <Library s={s} launch={launch} />
       ) : p === 'voice' ? (
-        <VoicePicker s={s} close={close} />
+        <VoicePicker s={s} close={close} launch={launch} />
       ) : p === 'help' ? (
         <div className="stack helptext">
           <div>
@@ -1398,16 +1398,20 @@ function Panel({ s, launch }) {
               音色与音源
             </b>
             <p>
-              点下方音色名称或右旋钮选择音色。「联名乐器」中可选 MIKU LA、三味线等 23
-              项。均为仿真，未使用原厂录音。部分音色使用{' '}
-              <a href="https://github.com/gleitz/midi-js-soundfonts" target="_blank" rel="noreferrer">
-                FluidR3 GM
-              </a>{' '}
-              单音采样，经裁剪、转码和调音。作者 Frank Wen，MIDI.js Soundfonts 项目渲染，采用{' '}
-              <a href="https://creativecommons.org/licenses/by/3.0/us/" target="_blank" rel="noreferrer">
-                CC BY 3.0
-              </a>{' '}
-              许可。
+              点音色名称或右旋钮，打开「实录」试听钢琴、二胡、小提琴和人声。联名款音色均为仿真。MIKU LA 为合成音，三味线取自 FluidR3 GM。
+            </p>
+            <p>
+              钢琴使用 Alexander Holm 的{' '}
+              <a href="https://github.com/sfzinstruments/SalamanderGrandPiano" target="_blank" rel="noreferrer">Salamander Grand Piano V3</a>{' '}
+              （<a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noreferrer">CC BY 3.0</a>）。
+              管弦乐等采自 Versilian Studios 的 VSCO 2 CE 与 VCSL，二胡采自 Karoryfer Samples，均为 CC0。
+              部分单音来自 Frank Wen 的{' '}
+              <a href="https://github.com/gleitz/midi-js-soundfonts" target="_blank" rel="noreferrer">FluidR3 GM</a>{' '}
+              （MIDI.js Soundfonts 渲染，<a href="https://creativecommons.org/licenses/by/3.0/us/" target="_blank" rel="noreferrer">CC BY 3.0 US</a>）。单音经剪裁、调音、循环或转码。
+            </p>
+            <p>
+              Vocal: Chiaki · 千亞紀 CHiAKi UTAU CV v1.2。
+              <a href="https://chiaki.ch/character/chiaki#terms" target="_blank" rel="noreferrer">声库使用规约</a>
             </p>
           </div>
           <div>
@@ -1605,6 +1609,9 @@ function App() {
         publicOnly: params.get('library') === 'public',
       }
       s.showPanel('library')
+    } else if (['live', 'shamisen'].includes(params.get('voices'))) {
+      launch.current = { voices: params.get('voices') }
+      s.showPanel('voice')
     }
   }, [])
   return (

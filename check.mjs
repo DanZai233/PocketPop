@@ -103,8 +103,8 @@ for (const values of [
 ])
   assert.equal(fixture(values).length, 0)
 const bank = assemble(legacy.map((id) => ({ id })))
-assert.equal(bank.length, 80)
-assert.equal(new Set(bank.map((s) => s.id)).size, 80)
+assert.equal(bank.length, 81)
+assert.equal(new Set(bank.map((s) => s.id)).size, 81)
 assert.equal(bank.filter((v) => v.group === '联名乐器').length, 23)
 assert.equal(bank[0].id, 'la')
 assert.equal(bank[5].id, 'shamisen')
@@ -338,3 +338,39 @@ try {
   rmSync(tmp, { recursive: true, force: true })
 }
 console.log('Passed server publishing, invalid-file rejection, metadata binding and deduplication checks')
+
+// Stable patch ids and pitch zones matter to saved presets and recorded MIDI.
+const audioBank = JSON.parse(readFileSync('samples.json', 'utf8'))
+assert.equal(bank.at(-1).id, 'chiaki')
+assert.equal(bank.findIndex((v) => v.id === 'piano'), 38)
+for (const [name, rows] of Object.entries(audioBank)) {
+  assert.ok(bank.some((v) => v.id === name))
+  assert.equal(new Set(rows.map((r) => r.key + '/' + r.layer)).size, rows.length)
+  for (const r of rows) {
+    assert.ok(r.length > 1200 && r.gain > 0 && Math.abs(r.base - r.key) < 1)
+    assert.ok(Buffer.from(r.data, 'base64').length > 1000)
+    if (r.loop) {
+      const [start, end, fade] = r.loop
+      assert.ok(start > fade && fade > 0 && end - start > fade && end * 32000 < r.length)
+    }
+  }
+}
+const { outputFiles } = await build({
+  entryPoints: ['sampler.js'], format: 'esm', bundle: true, write: false,
+})
+const { chooseZone } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+for (const n of Array.from({length:25}, (_, i) => i + 60)) {
+  for (const [velocity, layer] of [[0.35, 'p'], [0.78, 'mf'], [0.94, 'f']]) {
+    const {row, rate} = chooseZone('piano', n, velocity)
+    assert.equal(row.layer, layer)
+    assert.ok(Math.abs(row.key - n) <= 2)
+    assert.ok(Math.abs(row.base + 12 * Math.log2(rate) - n) < 1e-7)
+  }
+  for (const id of ['shamisen', 'chiaki', 'erhu', 'violin', 'flute']) {
+    const zone = chooseZone(id, n, 0.8)
+    assert.ok(zone && zone.row === chooseZone(id, n, 0.8).row)
+  }
+}
+assert.equal(chooseZone('shamisen', 61, 0.8).row.key, 60)
+assert.equal(chooseZone('piano', 96, 1).row.key, 96)
+console.log('Passed sample mapping, velocity layers, loop points and pitch checks')

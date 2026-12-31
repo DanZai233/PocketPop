@@ -1,3 +1,4 @@
+import { pendingNotes } from './sampler.js'
 import { worldVoice } from './world.js'
 import { classicVoice } from './classic.js'
 import { fxSound } from './fx.js'
@@ -42,6 +43,7 @@ const outputGain = (volume) => 0.86 * volume ** 1.35
 export class Synth {
   constructor() {
     this.chords = new Map()
+    this.pending = new Map()
     this.held = new Map()
     this.active = new Set()
     this.volume = 0.8
@@ -154,6 +156,11 @@ export class Synth {
   }
 
   noteOff(key, ignoreSustain = false) {
+    const waiting = this.pending.get(key)
+    if (waiting) {
+      waiting.released = true
+      waiting.ignoreSustain = ignoreSustain
+    }
     if (this.chords.has(key)) {
       for (const k of this.chords.get(key)) this.noteOff(k, ignoreSustain)
       this.chords.delete(key)
@@ -166,6 +173,7 @@ export class Synth {
   }
 
   stopAll() {
+    this.pending.clear()
     this.chords.clear()
     if (this.talking) {
       window.speechSynthesis?.cancel()
@@ -181,20 +189,39 @@ export class Synth {
       say(id, index, this.volume, this.notify)
       return
     }
+    this.pending.delete(key)
+    if (velocity <= 0) return this.noteOff(key)
+    if (!this.context) this.unlock()
     const group = voicedPitches(id, midi, index)
+    const voice = id.replace('triad-', '')
+    const strength = velocity * (group.length > 1 ? 0.65 : 1)
+    const pending = pendingNotes(this.context, voice, group, strength)
+    if (pending) {
+      const wait = { start: performance.now() }
+      this.pending.set(key, wait)
+      pending.then(() => {
+        if (this.pending.get(key) !== wait) return
+        this.pending.delete(key)
+        if (wait.released && performance.now() - wait.start > 140) return
+        this.startGroup(key, group, strength, index, voice)
+        if (wait.released) this.noteOff(key, wait.ignoreSustain)
+      })
+      return
+    }
+    this.startGroup(key, group, strength, index, voice)
+  }
+  startGroup(key, group, strength, index, voice) {
     if (this.chords.has(key)) this.noteOff(key)
     if (group.length > 1)
       this.chords.set(
         key,
         group.slice(1).map((_, i) => key + '#' + (i + 1)),
       )
-    const voice = id.replace('triad-', '')
-    preparePatch(this.context, voice)
     group.forEach((pitch, i) =>
       this.spawn(
         i === 0 ? key : key + '#' + i,
         pitch,
-        velocity * (group.length > 1 ? 0.65 : 1),
+        strength,
         index,
         voice,
       ),
@@ -220,17 +247,19 @@ export class Synth {
     const gate = ctx.createGain()
     const note = { key, start: t, gate, sources: [], hold: 0.052, release: 0.052 }
     gate.gain.value = 0.175 * v ** 0.74 * clamp((380 / f) ** 0.12, 0.69, 1.25)
+    if (voice === 'la') gate.gain.value *= 0.58
     gate.connect(this.bus)
     this.held.set(key, note)
     this.active.add(note)
 
     let longest
-    const startSource = (node, duration) => {
+    const startSource = (node, duration, offset = 0) => {
       const end = t + duration
       const source = { node, end }
       note.sources.push(source)
       if (!longest || end > longest.end) longest = source
-      node.start(t)
+      if (offset) node.start(t, offset)
+      else node.start(t)
       node.stop(end)
     }
     const envelope = (node, strength, fadeIn, decay, duration) => {

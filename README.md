@@ -1,6 +1,6 @@
 # PocketPop 口袋音乐键盘
 
-[在线弹奏](https://pocketpop.danzaii.cn/) · [浏览共享曲库](https://pocketpop.danzaii.cn/?library=public) · [试玩《铃狐夜市》](https://pocketpop.danzaii.cn/?play=pop-3)
+[在线弹奏](https://pocketpop.danzaii.cn/) · [试听实录音色](https://pocketpop.danzaii.cn/?voices=live) · [浏览共享曲库](https://pocketpop.danzaii.cn/?library=public) · [试玩《铃狐夜市》](https://pocketpop.danzaii.cn/?play=pop-3)
 
 PocketPop 是一台能在手机和电脑上弹的 25 键口袋琴。用手指、电脑键盘或外接 MIDI 键盘演奏，切换皮肤和音色，还能把自己的演奏录成 MIDI。
 
@@ -59,7 +59,11 @@ node scripts/publish-midi.mjs ./local-scores --add /path/to/your-own.mid
 
 电脑用 QWERT、ASDFG、ZXCVB 三排字母键。数字行的 1、2、4、5、6、7、8、9、0 和减号为半音。独立数字小键盘 1–7 可输入音阶，按住 Shift 提高一个八度。空格为延音。左、右旋钮分别调整音量和切换音色，点按可打开相应面板。点击节拍器开关节拍，点击 BPM 调节速度。
 
-点下方音色名称或右旋钮，点喇叭试听，点名称选用。共 80 个选项，包括 23 个联名乐器、10 个一键和弦、5 组音效语音、26 个经典乐器和 16 个民族乐器。联名乐器第一项为 MIKU「LA」歌声，第六项为三味线。LA 用实时共振峰、人声单音和颤音合成。乐器使用 Web Audio 合成与单音采样。这里没有官方声库或原机录音，听感会有差异。
+点下方音色名称或右旋钮。点喇叭试听，点名称选用。81 个选项中有 23 个联名款仿真音色、10 个一键和弦、5 组音效语音、27 个经典乐器和 16 个民族乐器。「实录」汇总其中 20 个使用乐器或人声录音的选项，原音色编号保持不变。
+
+- 默认钢琴使用 Yamaha C5 的 47 个采样分区。MIDI 力度决定轻、中、重三个录音层，触屏与电脑键盘默认使用中等力度。联动限定钢琴使用 Kawai 三角钢琴单音。
+- 新增的「千亚纪 LA」保留日语「ら」的辅音和元音，原有 MIKU LA 继续用共振峰和音色库合成。「三味线」用 FluidR3 GM 的 19 个音高分区，移除了另加的噪声和振荡器。联名款为独立仿真，未使用原厂音频或初音未来官方声库。
+- 单音随网页打包，不需要连第三方音源服务。打开键盘就会预解码所选音色。长音根据每个录音的波形选择循环区间，钢琴、竖琴、三味线等保留自然衰减。音高超出采样覆盖范围或浏览器不能解码时使用合成音。
 
 音效页提供 25 种趣音、25 种白噪音与打击音、15 条中文和 15 条日文语录及 6 条问候。语句为仿写，由系统语音朗读，依赖设备安装的语言包。公开清单的白噪音部分只列出 15 个名称，其余 10 个键采用补充自然音。「Miku」和「搓碟」分开设置。
 
@@ -70,10 +74,18 @@ node scripts/publish-midi.mjs ./local-scores --add /path/to/your-own.mid
 - `standalone/PocketPop.html` 是可直接打开的单文件版。在线查询使用固定版本的 jsDelivr 镜像，构建时可匹配 254 首公版乐谱。断网时保留 16 首精选公版曲目、8 首原创练习曲和已经保存在本机的曲谱。
 - `dist/server/index.js` 包含界面以及搜索和 MIDI 服务。`preview.mjs` 适配 Node HTTP，监听回环地址，端口可用 PORT 指定。歌名服务与古典曲库共用 `/api/search`，使用 `scope=titles` 和 `q` 参数仅返回曲目信息。
 - `GET /api/search?q=肖邦&page=1` 返回每页 20 首作品、总数和来源。`GET /api/midi/mutopia-743` 只接受目录中的曲目 ID。服务在后台更新 [Mutopia Project](https://www.mutopiaproject.org/) 元数据，并保留可用目录。筛选条件包括公版标注和 1930 年及以前的可辨认历史乐谱版本。构建时目录共 467 首。运行 `npm run refresh` 可同步备用目录和镜像索引。
-- `studio.js` 处理演奏、录音与 MIDI 交互，`music.js` 负责读写和存储。`banks.js` 定义音色组，`synth.js`、`world.js`、`special.js`、`classic.js`、`fx.js` 实现音源。`originals.js` 生成 8 首原创双轨练习曲。`anime.js` 负责本地文件匹配和曲名查询。
+- `studio.js` 处理演奏、录音与 MIDI 交互，`music.js` 负责读写和存储。`banks.js` 定义音色组，`sampler.js` 管理采样选择与缓存，`synth.js`、`world.js`、`special.js`、`classic.js`、`fx.js` 实现音源。`originals.js` 生成 8 首原创双轨练习曲。`anime.js` 负责本地文件匹配和曲名查询。
 
 ## 参考资料和授权
 
 [联名款音色资料](https://www.vgover.com/news/232153) · [EASYPLAY 1S 说明书](https://docs.cubyfun.com/ep-serials/easyplay-1s/manual) · [Web MIDI](https://developer.mozilla.org/en-US/docs/Web/API/Navigator/requestMIDIAccess)
 
-部分单音源自 Frank Wen 的 FluidR3 GM，由 [MIDI.js Soundfonts](https://github.com/gleitz/midi-js-soundfonts) 渲染，采用 [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/us/) 许可。项目对 104 个单音做了剪裁、转码、响度调整、移调或循环处理。字体和前端依赖的许可随 HTML 附带。公版作品的版本和排版者可在曲目旁的来源链接中查看。线上歌名资料由 [VocaDB](https://vocadb.net/) 提供，详见[署名与许可](https://wiki.vocadb.net/docs/license)。
+单音在应用内按音高和力度分区。处理包括起音裁剪、响度平衡、单声道转换、32 kHz MP3 转码、音准补偿与延音循环。以下素材各自保留原许可。
+
+- [Salamander Grand Piano V3](https://github.com/sfzinstruments/SalamanderGrandPiano/tree/3382bf9496bba2486f5ab0de55a264d1dfc38404) 由 Alexander Holm 录制，使用 Yamaha C5 的第 6、10 和 14 层，按 [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) 署名。
+- [VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE) 和 [Versilian Community Sample Library](https://github.com/sgossner/VCSL) 来自 Versilian Studios，涵盖钢琴、弓弦、拨弦、管乐、管风琴和打击乐等，采用 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)。
+- [Aliexpress Erhu](https://github.com/sfzinstruments/aliexpress-erhu) 来自 Karoryfer Samples / D. Smolken，使用 9 个二胡长音，采用 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)。
+- Frank Wen 的 FluidR3 GM 由 [MIDI.js Soundfonts](https://github.com/gleitz/midi-js-soundfonts) 渲染，按 [CC BY 3.0 US](https://creativecommons.org/licenses/by/3.0/us/) 署名。包括三味线、日本筝、吉他等音色。
+- Vocal: Chiaki · [千亞紀 CHiAKi UTAU CV v1.2](https://huggingface.co/chiakic/chiaki-utau)。只在应用中内嵌日语「ら」单音，以保留共振峰的方式调整音高，分为 11 个音区。请遵守[声库使用规约](https://chiaki.ch/character/chiaki#terms)，不得单独分发声库或将其冒称为其他角色的声音。
+
+字体和前端依赖的许可随 HTML 附带。公版作品的版本和排版者可在曲目旁的来源链接中查看。线上歌名资料由 [VocaDB](https://vocadb.net/) 提供，详见[署名与许可](https://wiki.vocadb.net/docs/license)。
