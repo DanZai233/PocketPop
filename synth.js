@@ -1,9 +1,9 @@
-import { pendingNotes } from './sampler.js'
+import { pendingNotes, warmPatch } from './sampler.js'
 import { worldVoice } from './world.js'
 import { classicVoice } from './classic.js'
 import { fxSound } from './fx.js'
 import { assemble, voicedPitches, say, speech, bankIndex } from './banks.js'
-import { preparePatch, specialVoice } from './special.js'
+import { specialVoice } from './special.js'
 export const voices = assemble(
   [
     ['piano', '钢琴', 'Piano'],
@@ -52,13 +52,31 @@ export class Synth {
     this.context = null
   }
 
+  // Opening the output device can be slow on a cold browser. Do this while
+  // idle, without starting a source. iOS can still require a gesture to resume.
+  primeOutput() {
+    const Audio = window.AudioContext || window.webkitAudioContext
+    if (!Audio || this.context || this.prepared) return
+    try {
+      this.prepared = new Audio({ latencyHint: 'interactive' })
+      if (this.prepared.state === 'running') this.prepared.suspend().catch(() => {})
+    } catch {
+      // Some browsers require the constructor itself to run in the gesture.
+    }
+  }
+
   unlock() {
     const Audio = window.AudioContext || window.webkitAudioContext
     if (!Audio) return
+    const waking = !!this.prepared
     if (!this.context || this.context.state === 'closed') {
       this.held.clear()
       this.active.clear()
-      const ctx = (this.context = new Audio({ latencyHint: 'interactive' }))
+      const ctx = this.prepared && this.prepared.state !== 'closed'
+        ? this.prepared
+        : new Audio({ latencyHint: 'interactive' })
+      this.prepared = null
+      this.context = ctx
       this.waves = {}
       this.bus = ctx.createGain()
       this.master = ctx.createGain()
@@ -79,7 +97,7 @@ export class Synth {
         return Math.abs(x) <= 0.8 ? x : Math.sign(x) * (0.8 + 0.19 * Math.tanh((Math.abs(x) - 0.8) / 0.19))
       })
       this.master.connect(headroom).connect(protection).connect(ctx.destination)
-      preparePatch(ctx, this.voice)
+      warmPatch(ctx, this.voice)
 
       // A short, diffuse stereo room plus a small buffer of hammer / breath noise.
       const rate = ctx.sampleRate
@@ -109,7 +127,7 @@ export class Synth {
       init.connect(ctx.destination)
       init.start()
     }
-    if (this.context.state !== 'running') return this.context.resume().catch(() => {})
+    if (waking || this.context.state !== 'running') return this.context.resume().catch(() => {})
   }
 
   setVolume(v) {
@@ -122,7 +140,7 @@ export class Synth {
   setVoice(id) {
     if (voices.some((v) => v.id === id)) {
       this.voice = id
-      preparePatch(this.context, id)
+      warmPatch(this.context, id)
     }
   }
 

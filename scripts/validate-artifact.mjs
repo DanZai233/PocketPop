@@ -23,3 +23,18 @@ assert.equal(
 );
 
 console.log("Artifact is valid ESM and exports default.fetch");
+
+// The shipped HTML must be useful before the supplementary zones arrive.
+// Verify the data blocks as JSON without executing any page scripts.
+const page = await readFile(resolve(projectRoot, 'standalone/PocketPop.html'), 'utf8')
+const sampleBank = JSON.parse(await readFile(resolve(projectRoot, 'samples.json'), 'utf8'))
+const initial = page.match(/<script>globalThis\.__ppSamples=(.*?)<\/script>/)
+assert.ok(initial, 'missing starter bank')
+const combined = JSON.parse(initial[1])
+assert.deepEqual(Object.keys(combined), Object.keys(sampleBank))
+assert.ok(Object.values(combined).every((rows) => rows.length > 0))
+const batches = /<script>globalThis\.__ppSamples\[("[a-z]+")\]\.push\(\.\.\.(.*?)\)<\/script>/g
+for (const [, key, data] of page.matchAll(batches)) combined[JSON.parse(key)].push(...JSON.parse(data))
+const sort = (a,b) => a.key - b.key || (a.layer || '').localeCompare(b.layer || '')
+for (const name of Object.keys(sampleBank)) assert.deepEqual(combined[name].sort(sort), sampleBank[name].sort(sort))
+console.log('Verified progressive and complete sample banks')

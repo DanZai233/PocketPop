@@ -20,7 +20,7 @@ export function chooseZone(id, midi, velocity) {
   for (const row of rows) {
     if (row.layer !== layer) continue
     const delta = Math.abs(key - row.key)
-    if (delta < distance) {
+    if (delta < distance || (delta === distance && row.key < best.key)) {
       best = row
       distance = delta
     }
@@ -86,6 +86,18 @@ function decode(row, ctx) {
     .finally(() => pending.delete(row))
   pending.set(row, job)
   return job
+}
+
+// Only prepare the keys on the default keyboard while mounting. MIDI notes
+// outside this range decode on demand, without blocking the attack of C4.
+export function warmPatch(ctx, id) {
+  const name = id.replace('triad-', '')
+  const keys = new Set()
+  for (let note = 60; note <= 84; note++) {
+    const zone = chooseZone(name, note, 0.78)
+    if (zone) keys.add(zone.row)
+  }
+  for (const row of keys) decode(row, ctx)
 }
 
 export function preparePatch(ctx, id) {

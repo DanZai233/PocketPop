@@ -663,6 +663,17 @@ export function useStudio() {
     demo,
   }
   useEffect(() => {
+    const prepare = () => {
+      if (document.visibilityState === 'visible') synth.primeOutput()
+    }
+    if (window.requestIdleCallback) {
+      const idle = window.requestIdleCallback(prepare, { timeout: 800 })
+      return () => window.cancelIdleCallback(idle)
+    }
+    const timer = setTimeout(prepare, 90)
+    return () => clearTimeout(timer)
+  }, [])
+  useEffect(() => {
     synth.setVolume(volume / 100)
   }, [volume])
   useEffect(() => {

@@ -1,6 +1,35 @@
 import { build } from 'esbuild'
 import fs from 'node:fs'
+// Keep the HTML self-contained, but start React before the browser finishes
+// receiving all 431 zones. Every sampled voice can be played from the first
+// chunk. A later batch only extends the bank, so held notes keep their buffers.
+const bank = JSON.parse(fs.readFileSync('samples.json', 'utf8'))
+const initial = {}, batches = [[], [], []]
+for (const [name, rows] of Object.entries(bank)) {
+  const targets = name === 'piano' ? [48, 60, 63, 66, 69, 72, 75, 78, 81, 84, 96]
+    : ['bass','retro'].includes(name) ? [36,48,60] : [60,72,84]
+  const standard = rows.filter((r) => !r.layer || r.layer === 'mf')
+  initial[name] = [...new Set(targets.map((key) =>
+    standard.reduce((a,b) => Math.abs(key - a.key) <= Math.abs(key - b.key) ? a : b)
+  ))]
+  const rest = rows.filter((r) => !initial[name].includes(r))
+  const priority = ['chiaki', 'shamisen', 'piano'].includes(name) ? 0
+    : ['violin', 'flute', 'erhu', 'limited', 'harp', 'strings'].includes(name) ? 1 : 2
+  if (rest.length) batches[priority].push([name, rest])
+}
+const inlineData = (value) => JSON.stringify(value).replaceAll('<', '\\u003c')
+const supplements = batches.flat().map(([name, rows]) =>
+  `<script>globalThis.__ppSamples[${inlineData(name)}].push(...${inlineData(rows)})</script>`
+).join('') + '<script>delete globalThis.__ppSamples</script>'
 const app = await build({
+  plugins: [{
+    name: 'inline-sample-bank',
+    setup(builder) {
+      builder.onLoad({ filter: /[\\/]samples\.json$/ }, () => ({
+        contents: 'export default globalThis.__ppSamples', loader: 'js',
+      }))
+    },
+  }],
   entryPoints: ['main.jsx'],
   bundle: true,
   write: false,
@@ -38,7 +67,7 @@ const icon =
 fs.mkdirSync('dist', { recursive: true })
 fs.writeFileSync(
   'dist/index.html',
-  `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>PocketPop · 口袋音乐键盘</title><meta name="description" content="轻触琴键，切换音色与键盘皮肤，导入 MIDI 跟着光圈练习。"><link rel="icon" href="${icon}"><style>${css}</style></head><body><div id="root"></div><script>${js.replace(/<\/script/gi, '<\\/script')}</script></body><!-- ${license} --></html>`,
+  `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>PocketPop · 口袋音乐键盘</title><meta name="description" content="轻触琴键，切换音色与键盘皮肤，导入 MIDI 跟着光圈练习。"><link rel="icon" href="${icon}"><style>${css}</style></head><body><div id="root"></div><script>globalThis.__ppSamples=${inlineData(initial)}</script><script>${js.replace(/<\/script/gi, '<\\/script')}</script>${supplements}</body><!-- ${license} --></html>`,
 )
 // Same UI for local file:// use and for the same-origin Worker API.
 const html = fs.readFileSync('dist/index.html', 'utf8')
