@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.DS_Store
+standalone/
+local-scores/
+.openai/
+.env
+.env.*
+!.env.example
+.vercel/
+*.mid
+*.midi
+*.rmi
+*.pem
+*.key
+*.log
